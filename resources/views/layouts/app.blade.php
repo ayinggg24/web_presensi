@@ -6,10 +6,14 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
-    
 
+
+<meta name="csrf-token" content="{{ csrf_token() }}">
     <style>
+
+
         * { font-family: 'Poppins', sans-serif; }
 
         body {
@@ -46,14 +50,16 @@
             min-height: 72px;
         }
 
-        .sidebar-logo img {
-            width: 38px;
-            height: 38px;
-            border-radius: 8px;
-            background: white;
-            padding: 3px;
-            flex-shrink: 0;
-        }
+.sidebar-logo img {
+    height: 38px;
+    width: auto;
+    border-radius: 8px;
+    background: white;
+    padding: 3px;
+    flex-shrink: 0;
+    object-fit: contain;
+    display: block;
+}
 
         .sidebar-logo span {
             color: white;
@@ -244,6 +250,7 @@
 <!-- SIDEBAR -->
 <nav id="sidebar">
 
+
     {{-- LOGO --}}
     <div class="sidebar-logo">
         <img src="{{ asset('assets/img/logo.png') }}">
@@ -258,7 +265,7 @@
         <div class="profile-info">
             <div class="profile-name">{{ auth()->user()->nama }}</div>
             <div>
-               <span class="profile-badge">
+              <span class="profile-badge">
     {{ ucfirst(auth()->user()->role) }}
 </span>
             </div>
@@ -266,51 +273,64 @@
     </div>
 
     {{-- NAV --}}
-    <div class="sidebar-nav">
+<div class="sidebar-nav">
 
-        <div class="nav-section-label">Menu Utama</div>
+    <div class="nav-section-label">Menu Utama</div>
 
-        @if(auth()->user()->hasPermission('dashboard'))
-        <a href="/" class="sidebar-link {{ request()->is('/') ? 'active' : '' }}">
-            <i class="bi bi-calendar-check"></i><span>Presensi</span>
-        </a>
-        @endif
+    {{-- Dashboard --}}
+    @if(cekAkses(1, 'akses') || auth()->user()->role === 'superadmin')
+    <a href="/" class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+        <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+    </a>
+    @endif
 
-        @if(auth()->user()->hasPermission('master_user') || auth()->user()->hasPermission('master_role'))
-        <div class="nav-section-label">Master Data</div>
+    {{-- Presensi --}}
+    @if(cekAkses(2, 'akses') || auth()->user()->role === 'superadmin')
+    <a href="/kegiatan" class="sidebar-link {{ request()->routeIs('kegiatan.index') ? 'active' : '' }}">
+        <i class="bi bi-calendar-check"></i><span>Presensi</span>
+    </a>
+    @endif
 
-        <a href="#" class="sidebar-link" onclick="toggleMaster(event)">
-            <i class="bi bi-database"></i>
-            <span>Master Data <i class="bi bi-chevron-down ms-auto" id="iconMaster" style="font-size:12px;"></i></span>
-        </a>
+    @if(cekAkses(4, 'akses') || auth()->user()->role === 'superadmin')
+<div class="nav-section-label">Master Data</div>
 
-        <div class="sidebar-submenu" id="submenuMaster">
-            @if(auth()->user()->hasPermission('master_user'))
-            <a href="/master/user" class="sidebar-link {{ request()->is('master/user') ? 'active' : '' }}">
-                <i class="bi bi-people"></i><span>User</span>
-            </a>
-            @endif
+<a href="#" class="sidebar-link {{ request()->is('master*') ? 'active' : '' }}"
+   onclick="toggleMaster(event)">
+    <i class="bi bi-database"></i>
+    <span>Master Data
+        <i class="ms-auto {{ request()->is('master*') ? 'bi bi-chevron-up' : 'bi bi-chevron-down' }}"
+           id="iconMaster" style="font-size:12px;"></i>
+    </span>
+</a>
 
-            @if(auth()->user()->hasPermission('master_role'))
-            <a href="/master/role" class="sidebar-link {{ request()->is('master/role') ? 'active' : '' }}">
-                <i class="bi bi-shield-lock"></i><span>Role</span>
-            </a>
-            @endif
-        </div>
-        @endif
+<div class="sidebar-submenu {{ request()->is('master*') ? 'open' : '' }}" id="submenuMaster">
+    @if(cekAkses(4, 'akses') || auth()->user()->role === 'superadmin')
+    <a href="/master/user" class="sidebar-link {{ request()->is('master/user*') ? 'active' : '' }}">
+        <i class="bi bi-people"></i><span>User</span>
+    </a>
+    @endif
 
-        {{-- LOGOUT --}}
-        <div style="padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.12); margin-top: auto;">
-            <form action="{{ route('logout') }}" method="POST">
-                @csrf
-                <button type="submit" class="sidebar-link w-100 text-start border-0 bg-transparent">
-                    <i class="bi bi-box-arrow-left"></i>
-                    <span>Logout</span>
-                </button>
-            </form>
-        </div>
-
+    @if(auth()->user()->role === 'superadmin')
+    <a href="/master/role/permission" class="sidebar-link {{ request()->is('master/role*') ? 'active' : '' }}">
+        <i class="bi bi-shield-lock"></i><span>Role</span>
+    </a>
+    @endif
+</div>
+@endif
     </div>
+
+    {{-- LOGOUT --}}
+    <div style="padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.12); margin-top: auto;">
+        <form action="{{ route('logout') }}" method="POST">
+            @csrf
+            <button type="submit" class="sidebar-link w-100 text-start border-0 bg-transparent">
+                <i class="bi bi-box-arrow-left"></i>
+                <span>Logout</span>
+            </button>
+        </form>
+    </div>
+
+</div>
 </nav>
 
 <button class="sidebar-toggle-btn" onclick="toggleSidebar()">
@@ -337,25 +357,29 @@ function toggleSidebar() {
         ? 'bi bi-chevron-right'
         : 'bi bi-chevron-left';
 }
-
 function toggleMaster(e) {
     e.preventDefault();
+
     const sub  = document.getElementById('submenuMaster');
     const icon = document.getElementById('iconMaster');
+
     sub.classList.toggle('open');
-    icon.className = sub.classList.contains('open')
-        ? 'bi bi-chevron-up ms-auto'
-        : 'bi bi-chevron-down ms-auto';
+
+    if (sub.classList.contains('open')) {
+        icon.className = 'bi bi-chevron-up ms-auto';
+    } else {
+        icon.className = 'bi bi-chevron-down ms-auto';
+    }
 }
 
-if (window.location.pathname.startsWith('/master')) {
-    document.getElementById('submenuMaster').classList.add('open');
-    document.getElementById('iconMaster').className = 'bi bi-chevron-up ms-auto';
-}
+
 </script>
 
-@stack('scripts')
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@stack('scripts')
 </body>
 </html>

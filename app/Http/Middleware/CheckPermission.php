@@ -10,7 +10,18 @@ class CheckPermission
 {
     public function handle(Request $request, Closure $next, string $menu)
     {
-        if (!Auth::check() || !Auth::user()->hasPermission($menu)) {
+        if (!Auth::check()) {
+            return redirect('/login');
+        }
+
+        // Map nama menu ke menu_form_id
+        $menuMap = [
+            'master_user' => 4,
+        ];
+
+        $menuId = $menuMap[$menu] ?? null;
+
+        if (!$menuId || !cekAkses($menuId, 'akses')) {
             return redirect('/')->with('error', 'Akses ditolak!');
         }
 

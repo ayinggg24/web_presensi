@@ -7,5 +7,5 @@ use Illuminate\Database\Eloquent\Model;
 class Role extends Model
 {
     protected $table = 'roles';
-    protected $fillable = ['nama'];
+    protected $fillable = ['nama_role'];
 }

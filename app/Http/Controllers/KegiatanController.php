@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Kegiatan;
 use App\Models\Presensi;
+use App\Models\Divisi;
+use App\Models\Jabatan;
 use App\Exports\KegiatanExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,6 +16,9 @@ class KegiatanController extends Controller
 {
     public function index(Request $request)
 {
+       if (!cekAkses(2, 'akses') && auth()->user()->role !== 'superadmin') {
+    abort(403, 'Akses ditolak.');
+}
     $query = \App\Models\Kegiatan::query();
 
     // FILTER NO REG
@@ -31,6 +36,10 @@ class KegiatanController extends Controller
         $tanggal = \Carbon\Carbon::createFromFormat('d/m/Y', $request->tanggal)->format('Y-m-d');
         $query->whereDate('tanggal', $tanggal);
     }
+    // FILTER STATUS (dari dashboard)
+if ($request->status) {
+    $query->where('status', $request->status);
+}
 
     if ($request->search) {
     $query->where(function($q) use ($request) {
@@ -41,7 +50,7 @@ class KegiatanController extends Controller
 
     $kegiatan = $query->latest()->paginate(10);
 
-    return view('admin.index', compact('kegiatan'));
+    return view('kegiatan.index', compact('kegiatan'));
     }
     public function generate(Request $request)
     {
@@ -77,12 +86,12 @@ class KegiatanController extends Controller
         'status'   => 'active'
     ]);
 
-    return back()->with('link', url('/presensi/' . $token));
+    return back()->with('link', url('/p/' . $token));
 }
 
    public function stop($id)
 {
-    if (!cekAkses('stop')) {
+    if (!cekAkses(2, 'stop')) {
         abort(403);
     }
 
@@ -95,7 +104,8 @@ class KegiatanController extends Controller
 
     public function reopen($id)
 {
-    if (!cekAkses('reopen')) {
+  if (!cekAkses(2, 'reopen')) {
+
         abort(403);
     }
 
@@ -161,34 +171,46 @@ class KegiatanController extends Controller
 
 }
 
-    public function showPresensi(Request $request, $token)
+   public function showPresensi(Request $request, $token)
 {
-    $kegiatan = \App\Models\Kegiatan::where('token', $token)->firstOrFail();
+    $kegiatan = Kegiatan::where('token', $token)->firstOrFail();
 
-    // QUERY INTERNAL
-    $queryInternal = \App\Models\Presensi::where('kegiatan_id', $kegiatan->id)
+    // INTERNAL
+    $dataInternal = Presensi::where('kegiatan_id', $kegiatan->id)
         ->where('tipe', 'internal');
+    $dataInternalPrint = Presensi::where('kegiatan_id', $kegiatan->id)
+    ->where('tipe', 'internal')
+    ->get();
 
-    // QUERY EKSTERNAL
-    $queryEksternal = \App\Models\Presensi::where('kegiatan_id', $kegiatan->id)
+    // EKSTERNAL
+    $dataEksternal = Presensi::where('kegiatan_id', $kegiatan->id)
         ->where('tipe', 'eksternal');
-
-    // FILTER DIVISI (kalau ada)
-    if ($request->divisi) {
-        $queryInternal->where('divisi', $request->divisi);
-        $queryEksternal->where('divisi', $request->divisi);
+    $dataEksternalPrint = Presensi::where('kegiatan_id', $kegiatan->id)
+    ->where('tipe', 'eksternal')
+    ->get();
+    // FILTER DIVISI
+    if ($request->filled('divisi')) {
+        $dataInternal->where('divisi', $request->divisi);
+        $dataEksternal->where('divisi', $request->divisi);
     }
 
-    $dataInternal = $queryInternal->paginate(10);
-    $dataEksternal = $queryEksternal->paginate(10);
+    // PAGINATION TERPISAH
+    $dataInternal = $dataInternal
+        ->paginate(10, ['*'], 'page_internal')
+        ->withQueryString();
 
-    // ambil divisi untuk filter
-    $divisis = \App\Models\Divisi::all();
+    $dataEksternal = $dataEksternal
+        ->paginate(10, ['*'], 'page_eksternal')
+        ->withQueryString();
+
+    $divisis = Divisi::orderBy('nama_divisi')->get();
 
     return view('presensi.view', compact(
         'kegiatan',
         'dataInternal',
         'dataEksternal',
+         'dataInternalPrint',
+    'dataEksternalPrint',
         'divisis'
     ));
 }
@@ -197,7 +219,7 @@ class KegiatanController extends Controller
 
 public function destroy($id)
 {
-    if (!cekAkses('delete')) {
+    if (!cekAkses(2, 'hapus')) {
         abort(403);
     }
 

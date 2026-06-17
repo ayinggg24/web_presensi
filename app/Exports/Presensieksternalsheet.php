@@ -23,7 +23,7 @@ class PresensiEksternalSheet implements FromCollection, WithHeadings, WithTitle,
     public function collection()
     {
         $query = Presensi::where('kegiatan_id', $this->kegiatan->id)
-                         ->where('tipe', 'eksternal'); // ← pakai tipe, bukan tabel terpisah
+                         ->where('tipe', 'eksternal');
 
         if ($this->divisi) {
             $query->where('divisi', $this->divisi);
@@ -47,7 +47,7 @@ class PresensiEksternalSheet implements FromCollection, WithHeadings, WithTitle,
         return [
             1 => [
                 'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1D5C2E']],
+                'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1F4E79']],
             ],
         ];
     }

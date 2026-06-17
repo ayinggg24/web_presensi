@@ -9,13 +9,14 @@ class User extends Authenticatable
 {
     use HasFactory;
 
-    protected $connection = 'mysql_induk'; // DB INDUK
+    protected $connection = 'mysql_induk';
 
     protected $table = 'users';
 
     protected $fillable = [
         'nama',
         'email',
+        'username',
         'password',
         'role',
         'karyawan_id',
@@ -24,18 +25,24 @@ class User extends Authenticatable
         'website_id',
     ];
 
-
-
+public function userPermissions()
+{
+    return $this->hasMany(\App\Models\UserPermission::class);
+}
+public function permissions()
+{
+    return $this->hasMany(\App\Models\UserPermission::class);
+}
 public function hasPermission(string $action): bool
 {
-    $role = strtolower(trim($this->role));
-
-    if ($role === 'superadmin') {
+    if ($this->role === 'superadmin') {
         return true;
     }
 
-    return \App\Models\Permission::where('role', $role)
-        ->where('action', $action)
-        ->exists();
+    return $this->userPermissions->contains('action', $action);
+}
+public function role()
+{
+    return $this->belongsTo(Role::class, 'id_role');
 }
 }

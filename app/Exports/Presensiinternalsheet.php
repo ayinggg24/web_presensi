@@ -47,7 +47,7 @@ class PresensiInternalSheet implements FromCollection, WithHeadings, WithTitle, 
         return [
             1 => [
                 'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1F4E79']],
+                'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '2e7d32']],
             ],
         ];
     }

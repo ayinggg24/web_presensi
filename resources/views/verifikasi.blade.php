@@ -41,7 +41,7 @@
             position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999;
             background: linear-gradient(135deg, #1b5e20, #2e7d32);
             color: white; padding: 18px 24px;
-            display: none; /* hidden by default, muncul setelah modal ditutup */
+            display: none;
             align-items: center; justify-content: center; gap: 12px;
             box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
         }
@@ -111,6 +111,11 @@
         }
         .btn-salin-link:hover { background: linear-gradient(135deg, #1b5e20, #2e7d32); color: white; }
         #inputLink { font-size: 13px; background: #f8f9fa; }
+
+
+        #mainContent {
+    display: none;
+}
     </style>
 </head>
 <body>
@@ -125,20 +130,22 @@
                     <div style="width:40px;height:40px;background:linear-gradient(135deg,#2e7d32,#43a047);border-radius:10px;display:flex;align-items:center;justify-content:center;">
                         <i class="bi bi-link-45deg text-white" style="font-size:20px;"></i>
                     </div>
-                    <h5 class="modal-title fw-bold mb-0">Salin Link Verifikasi</h5>
+                    <h5 class="modal-title fw-bold mb-0"> Link Verifikasi</h5>
                 </div>
             </div>
 
             <div class="modal-body pt-2">
                 <p class="text-muted mb-3" style="font-size:14px;">
-                    Salin link berikut untuk membagikan halaman verifikasi daftar hadir ini kepada peserta.
+                   Klik atau salin link berikut untuk membuka halaman verifikasi daftar hadir.
                 </p>
                 <div class="input-group">
-                    <input type="text"
-                           id="inputLink"
-                           class="form-control"
-                           value="{{ url('/verifikasi/'.$kegiatan->token) }}"
-                           readonly>
+<a href="#"
+   id="bukaHalaman"
+   data-link="{{ url('/verifikasi/'.$kegiatan->token).'?open=true' }}"
+   class="form-control text-decoration-none d-flex align-items-center"
+   style="background:#f8f9fa;">
+   {{ url('/verifikasi/'.$kegiatan->token).'?open=true' }}
+</a>
                     <button class="btn btn-salin-link px-3" onclick="salinLink()" id="btnSalin">
                         <i class="bi bi-clipboard me-1"></i> Salin
                     </button>
@@ -146,14 +153,6 @@
                 <div id="pesanSalin" class="text-success mt-2" style="font-size:13px; display:none;">
                     <i class="bi bi-check-circle me-1"></i> Link berhasil disalin!
                 </div>
-            </div>
-
-            <div class="modal-footer border-0 pt-0">
-                <button type="button"
-                        class="btn btn-secondary rounded-3"
-                        data-bs-dismiss="modal">
-                    Tutup
-                </button>
             </div>
 
         </div>
@@ -249,11 +248,14 @@
                         @endforelse
                     </tbody>
                 </table>
-                @if($dataInternal->count())
-                <div class="mt-2">
-                    {{ $dataInternal->links('pagination::bootstrap-5') }}
-                </div>
-                @endif
+                 @if($dataInternal->count())
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <span class="text-muted" style="font-size:14px;">
+                    Menampilkan {{ $dataInternal->firstItem() }} - {{ $dataInternal->lastItem() }} dari {{ $dataInternal->total() }} data
+                </span>
+             {{ $dataInternal->appends(request()->query())->links('pagination::bootstrap-5') }}
+            </div>
+            @endif
             </div>
         </div>
     </div>
@@ -296,11 +298,14 @@
                         @endforelse
                     </tbody>
                 </table>
-                @if($dataEksternal->count())
-                <div class="mt-2">
-                    {{ $dataEksternal->links('pagination::bootstrap-5') }}
-                </div>
-                @endif
+              @if($dataEksternal->count())
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <span class="text-muted" style="font-size:14px;">
+                    Menampilkan {{ $dataEksternal->firstItem() }} - {{ $dataEksternal->lastItem() }} dari {{ $dataEksternal->total() }} data
+                </span>
+ {{ $dataEksternal->appends(request()->query())->links('pagination::bootstrap-5') }}
+            </div>
+            @endif
             </div>
         </div>
     </div>
@@ -308,57 +313,111 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
 <script>
 window.addEventListener('load', function () {
 
-    // 1. Langsung tampilkan modal saat halaman dibuka
-    var modal = new bootstrap.Modal(document.getElementById('modalSalinLink'));
-    modal.show();
+    const mainContent  = document.getElementById('mainContent');
+    const modalElement = document.getElementById('modalSalinLink');
+    const banner       = document.getElementById('verifikasiBanner');
+    const bukaHalaman  = document.getElementById('bukaHalaman');
 
-    // 2. Setelah modal ditutup, baru tampilkan banner
-    document.getElementById('modalSalinLink').addEventListener('hidden.bs.modal', function () {
+    const modal = new bootstrap.Modal(modalElement);
 
-        const banner = document.getElementById('verifikasiBanner');
+    const params = new URLSearchParams(window.location.search);
+    const open   = params.get('open');
 
-        // Tampilkan banner
-        banner.classList.add('show-banner');
-        window.scrollTo(0, document.body.scrollHeight);
+    const isVerified = sessionStorage.getItem('verified') === '1';
 
-        // Setelah 3 detik, hilangkan banner
-        setTimeout(function () {
-            banner.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-            banner.style.opacity = '0';
-            banner.style.transform = 'translateY(100%)';
+    if (open === 'true' || isVerified) {
 
-            setTimeout(function () {
-                banner.classList.remove('show-banner');
-                banner.style.opacity = '';
-                banner.style.transform = '';
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }, 500);
+        sessionStorage.setItem('verified', '1');
 
-        }, 3000);
+        mainContent.style.display = 'block';
+
+        if (!isVerified) {
+
+            setTimeout(() => {
+
+                banner.classList.add('show-banner');
+
+                setTimeout(() => {
+                    banner.style.transition =
+                        'opacity 0.5s ease, transform 0.5s ease';
+
+                    banner.style.opacity = '0';
+                    banner.style.transform = 'translateY(100%)';
+
+                    setTimeout(() => {
+                        banner.classList.remove('show-banner');
+                        banner.style.opacity = '';
+                        banner.style.transform = '';
+                    }, 500);
+
+                }, 3000);
+
+            }, 300);
+        }
+
+    } else {
+        mainContent.style.display = 'none';
+        modal.show();
+    }
+
+    bukaHalaman.addEventListener('click', function (e) {
+        e.preventDefault();
+        window.location.href = this.getAttribute('data-link');
     });
+
 });
+</script>
 
-// ===== SALIN LINK =====
-function salinLink() {
-    const input = document.getElementById('inputLink');
-    navigator.clipboard.writeText(input.value).then(function () {
-        document.getElementById('pesanSalin').style.display = 'block';
-        document.getElementById('btnSalin').innerHTML = '<i class="bi bi-clipboard-check me-1"></i> Disalin';
-    });
-}
-
-// ===== TOGGLE TABEL =====
+<script>
 function toggleTabel(tabelId, iconId, btn) {
+
     const tabel = document.getElementById(tabelId);
     const icon  = document.getElementById(iconId);
     const label = btn.querySelector('span');
-    const buka  = tabel.style.display === 'none';
+
+    const buka = tabel.style.display === 'none';
+
     tabel.style.display = buka ? 'block' : 'none';
-    icon.className    = buka ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+
+    icon.className = buka ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
     label.textContent = buka ? 'Sembunyikan' : 'Tampilkan';
+
+    localStorage.setItem(tabelId, buka ? 'open' : 'close');
+}
+
+window.addEventListener('load', function () {
+
+    const internal = document.getElementById('tabelInternal');
+    const eksternal = document.getElementById('tabelEksternal');
+
+    if (localStorage.getItem('tabelInternal') === 'open') {
+        internal.style.display = 'block';
+    }
+
+    if (localStorage.getItem('tabelEksternal') === 'open') {
+        eksternal.style.display = 'block';
+    }
+});
+</script>
+
+<script>
+function salinLink() {
+
+    const link = document
+        .getElementById('bukaHalaman')
+        .getAttribute('data-link');
+
+    navigator.clipboard.writeText(link).then(function () {
+
+        document.getElementById('pesanSalin').style.display = 'block';
+
+        document.getElementById('btnSalin').innerHTML =
+            '<i class="bi bi-clipboard-check me-1"></i> Disalin';
+    });
 }
 </script>
 </body>

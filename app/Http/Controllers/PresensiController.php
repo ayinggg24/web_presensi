@@ -24,13 +24,16 @@ class PresensiController extends Controller
 
         $dataInternal  = Presensi::where('kegiatan_id', $kegiatan->id)
                             ->where('tipe', 'internal')
-                            ->paginate(10, ['*'], 'page');
+                            ->paginate(10, ['*'], 'page_internal');
 
         $dataEksternal = Presensi::where('kegiatan_id', $kegiatan->id)
                             ->where('tipe', 'eksternal')
-                            ->paginate(10, ['*'], 'page_ext');
+                            ->paginate(10, ['*'], 'page_eksternal');
 
-        $karyawans = Karyawan::select('nik', 'nama')->orderBy('nama')->get();
+       $karyawans = Karyawan::with(['jabatan', 'divisi'])
+    ->select('id','nik','nama','jabatan_id','divisi_id')
+    ->orderBy('nama')
+    ->get();
 
         $divisis  = Divisi::orderBy('nama_divisi')->get();
         $jabatans = Jabatan::orderBy('nama_jabatan')->get();
@@ -79,14 +82,16 @@ class PresensiController extends Controller
             if ($cek) {
                 return back()->with('error', 'Anda sudah absen');
             }
+                $jabatan = Jabatan::find($request->jabatan);
+                $divisi  = Divisi::find($request->divisi);
 
             Presensi::create([
                 'kegiatan_id'  => $kegiatan->id,
                 'tipe'         => 'internal',
                 'nik'          => $request->nik,
                 'nama'         => $request->nama,
-                'jabatan'      => $request->jabatan,
-                'divisi'       => $request->divisi,
+               'jabatan'       => $jabatan ? $jabatan->nama_jabatan : $request->jabatan,
+                'divisi'       => $divisi  ? $divisi->nama_divisi   : $request->divisi,
                 'nama_instansi'=> null,
             ]);
 
@@ -130,28 +135,63 @@ class PresensiController extends Controller
 
     // view presensi admin
     public function view(Request $request, $token)
-    {
-        $kegiatan = Kegiatan::where('token', $token)->first();
-
-        if (!$kegiatan) {
-            return "Data tidak ditemukan";
-        }
-
-        $query = Presensi::where('kegiatan_id', $kegiatan->id);
-
-        if ($request->filled('divisi')) {
-            $query->where('divisi', $request->divisi);
-        }
-
-        $data    = $query->paginate(10)->withQueryString();
-        $divisis = Divisi::orderBy('nama_divisi')->get();
-
-        return view('presensi.view', compact('kegiatan', 'data', 'divisis'));
+{
+    if (!cekAkses(3, 'akses')) {
+        abort(403);
     }
 
-    public function exportExcel(Request $request, $token)
-    {
-        $kegiatan = Kegiatan::where('token', $token)->first();
+    $kegiatan = Kegiatan::where('token', $token)->first();
+
+    if (!$kegiatan) {
+        return "Data tidak ditemukan";
+    }
+
+    // INTERNAL
+    $dataInternal = Presensi::where('kegiatan_id', $kegiatan->id)
+        ->where('tipe', 'internal');
+    $dataInternalPrint = Presensi::where('kegiatan_id', $kegiatan->id)
+    ->where('tipe', 'internal')
+    ->get();
+    // EKSTERNAL
+    $dataEksternal = Presensi::where('kegiatan_id', $kegiatan->id)
+        ->where('tipe', 'eksternal');
+    $dataEksternalPrint = Presensi::where('kegiatan_id', $kegiatan->id)
+    ->where('tipe', 'eksternal')
+    ->get();
+    // FILTER DIVISI
+    if ($request->filled('divisi')) {
+        $dataInternal->where('divisi', $request->divisi);
+        $dataEksternal->where('divisi', $request->divisi);
+    }
+
+    // PAGINATION BERBEDA
+    $dataInternal = $dataInternal
+        ->paginate(10, ['*'], 'page_internal')
+        ->withQueryString();
+
+    $dataEksternal = $dataEksternal
+        ->paginate(10, ['*'], 'page_eksternal')
+        ->withQueryString();
+
+    $divisis = Divisi::orderBy('nama_divisi')->get();
+
+    return view('presensi.view', compact(
+        'kegiatan',
+        'dataInternal',
+        'dataEksternal',
+        'dataInternalPrint',
+        'dataEksternalPrint',
+        'divisis'
+    ));
+}
+
+  public function exportExcel(Request $request, $token)
+{
+    if (!cekAkses(3, 'export')) {  // ← tambah ini
+        abort(403);
+    }
+
+    $kegiatan = Kegiatan::where('token', $token)->first();
         $divisi   = $request->query('divisi');
 
         $filename = 'Presensi-' . $kegiatan->agenda . '-' . \Carbon\Carbon::parse($kegiatan->tanggal)->format('d-m-Y');
@@ -190,6 +230,10 @@ class PresensiController extends Controller
 
  public function exportPresensi(Request $request, $token)
 {
+
+ if (!cekAkses(3, 'export')) {  
+        abort(403);
+    }
     $kegiatan = \App\Models\Kegiatan::where('token', $token)->firstOrFail();
 
     $suffix = $request->divisi

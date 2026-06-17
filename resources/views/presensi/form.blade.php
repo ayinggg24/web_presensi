@@ -77,6 +77,11 @@
             line-height: 28px !important;
         }
 
+        .thead-internal th,
+.thead-eksternal th {
+    text-align: center !important;
+}
+
         .select2-container--default .select2-results__option--highlighted {
             background-color: #2e7d32 !important;
             color: #fff;
@@ -360,8 +365,9 @@
         @endforeach
     </select>
 
-    <!-- ini yang dikirim ke backend -->
     <input type="hidden" name="nama" id="nama-hidden">
+<input type="hidden" name="jabatan" id="jabatan-hidden">
+<input type="hidden" name="divisi" id="divisi-hidden">
 </div>
                         </div>
                     </div>
@@ -369,14 +375,14 @@
                     <div class="row mb-3">
                         <div class="col">
                             <select name="jabatan" class="form-control select2-jabatan @error('jabatan') is-invalid @enderror">
-                                <option value="">-- Pilih Jabatan --</option>
-                                @foreach($jabatans as $j)
-                                    <option value="{{ $j->nama_jabatan }}"
-                                        {{ old('jabatan') == $j->nama_jabatan ? 'selected' : '' }}>
-                                        {{ $j->nama_jabatan }}
-                                    </option>
-                                @endforeach
-                            </select>
+    <option value="">-- Pilih Jabatan --</option>
+    @foreach($jabatans as $j)
+        <option value="{{ $j->id }}"
+            {{ old('jabatan') == $j->id ? 'selected' : '' }}>
+            {{ $j->nama_jabatan }}
+        </option>
+    @endforeach
+</select>
                             @error('jabatan')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
@@ -384,14 +390,14 @@
 
                         <div class="col">
                             <select name="divisi" class="form-control select2-divisi @error('divisi') is-invalid @enderror">
-                                <option value="">-- Pilih Divisi --</option>
-                                @foreach($divisis as $d)
-                                    <option value="{{ $d->nama_divisi }}"
-                                        {{ old('divisi') == $d->nama_divisi ? 'selected' : '' }}>
-                                        {{ $d->nama_divisi }}
-                                    </option>
-                                @endforeach
-                            </select>
+    <option value="">-- Pilih Divisi --</option>
+    @foreach($divisis as $d)
+        <option value="{{ $d->id }}"
+            {{ old('divisi') == $d->id ? 'selected' : '' }}>
+            {{ $d->nama_divisi }}
+        </option>
+    @endforeach
+</select>
                             @error('divisi')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
@@ -562,106 +568,142 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <script>
+const karyawanData = @json($karyawans ?? []);
 
-    const karyawanData = @json($karyawans ?? []);
+const byNik = {};
+karyawanData.forEach(k => {
+    byNik[k.nik] = {
+        nama    : k.nama,
+        jabatan : k.jabatan_id,
+        divisi  : k.divisi_id
+    };
+});
 
-    // Buat index untuk pencarian cepat
-    const byNik  = {};
-    const byNama = {};
-    karyawanData.forEach(k => {
-        byNik[k.nik]   = k;
-        // index nama lowercase untuk matching case-insensitive
-        byNama[k.nama.toLowerCase()] = k;
-    });
+let sedangFilter = false;
 
-    // Toggle tipe form
-    function setTipe(tipe) {
-        const formInternal  = document.getElementById('form-internal');
-        const formEksternal = document.getElementById('form-eksternal');
-        const btnInternal   = document.getElementById('btn-internal');
-        const btnEksternal  = document.getElementById('btn-eksternal');
+// ===== FILTER NAMA — hanya berdasarkan divisi =====
+function filterNama() {
+    const divisiId   = $('select[name="divisi"]').val();
+    const namaSelect = $('#nama-internal');
 
-        if (tipe === 'internal') {
-            formInternal.style.display  = 'block';
-            formEksternal.style.display = 'none';
-            btnInternal.classList.add('active');
-            btnEksternal.classList.remove('active');
-        } else {
-            formInternal.style.display  = 'none';
-            formEksternal.style.display = 'block';
-            btnEksternal.classList.add('active');
-            btnInternal.classList.remove('active');
-        }
-    }
+    sedangFilter = true;
+    namaSelect.val('').trigger('change');
+    namaSelect.find('option:not(:first)').remove();
 
-    // Autofill: NIK → Nama
+    karyawanData
+        .filter(k => divisiId ? String(k.divisi_id) === String(divisiId) : true)
+        .forEach(k => namaSelect.append(new Option(k.nama, k.nik)));
 
-// NIK → Nama
+    namaSelect.trigger('change.select2');
+    sedangFilter = false;
+}
+
+// ===== EVENT DIVISI =====
+$('select[name="divisi"]').on('change', function () {
+    if (sedangFilter) return;
+    filterNama();
+});
+
+// ===== PILIH NIK =====
 $('#nik-internal').on('change', function () {
     const nik = $(this).val();
+    if (!byNik[nik]) return;
+    const data = byNik[nik];
 
-    if (byNik[nik]) {
-        const nama = byNik[nik].nama;
-
-        $('#nama-internal').val(nik).trigger('change.select2');
-        $('#nama-hidden').val(nama);
-    }
+    sedangFilter = true;
+    $('#nama-internal').val(nik).trigger('change.select2');
+    $('#nama-hidden').val(data.nama);
+    $('select[name="jabatan"]').val(data.jabatan).trigger('change.select2');
+    $('select[name="divisi"]').val(data.divisi).trigger('change.select2');
+    sedangFilter = false;
 });
 
-// Nama → NIK
+// Reset saat NIK di-clear
+$('#nik-internal').on('select2:clear', function () {
+    sedangFilter = true;
+    $('#nama-internal').val('').trigger('change.select2');
+    $('#nama-hidden').val('');
+    $('select[name="jabatan"]').val('').trigger('change.select2');
+    $('select[name="divisi"]').val('').trigger('change.select2');
+    filterNama();
+    sedangFilter = false;
+});
+
+// ===== PILIH NAMA =====
 $('#nama-internal').on('change', function () {
+    if (sedangFilter) return;
     const nik = $(this).val();
+    if (!byNik[nik]) return;
+    const data = byNik[nik];
 
-    if (byNik[nik]) {
-        $('#nik-internal').val(nik).trigger('change.select2');
-        $('#nama-hidden').val(byNik[nik].nama);
-    }
+    sedangFilter = true;
+    $('#nik-internal').val(nik).trigger('change.select2');
+    $('#nama-hidden').val(data.nama);
+    $('select[name="jabatan"]').val(data.jabatan).trigger('change.select2');
+    $('select[name="divisi"]').val(data.divisi).trigger('change.select2');
+    sedangFilter = false;
 });
 
-    // Select2 internal
-    $('.select2-jabatan').select2({
-        placeholder: 'Pilih Jabatan',
-        width: '100%',
-        language: { noResults: () => 'Jabatan tidak ditemukan' }
-    });
+// Reset saat Nama di-clear
+$('#nama-internal').on('select2:clear', function () {
+    sedangFilter = true;
+    $('#nik-internal').val('').trigger('change.select2');
+    $('#nama-hidden').val('');
+    $('select[name="jabatan"]').val('').trigger('change.select2');
+    $('select[name="divisi"]').val('').trigger('change.select2');
+    sedangFilter = false;
+});
 
-    $('.select2-divisi').select2({
-        placeholder: 'Pilih Divisi',
-        width: '100%',
-        language: { noResults: () => 'Divisi tidak ditemukan' }
-    });
+// ===== TOGGLE TIPE =====
+function setTipe(tipe) {
+    const formInternal  = document.getElementById('form-internal');
+    const formEksternal = document.getElementById('form-eksternal');
+    const btnInternal   = document.getElementById('btn-internal');
+    const btnEksternal  = document.getElementById('btn-eksternal');
 
-    // Select2 eksternal
-    $('.select2-jabatan-ext').select2({
-        placeholder: 'Pilih Jabatan',
-        width: '100%',
-        language: { noResults: () => 'Jabatan tidak ditemukan' }
-    });
+    if (tipe === 'internal') {
+        formInternal.style.display  = 'block';
+        formEksternal.style.display = 'none';
+        btnInternal.classList.add('active');
+        btnEksternal.classList.remove('active');
+    } else {
+        formInternal.style.display  = 'none';
+        formEksternal.style.display = 'block';
+        btnEksternal.classList.add('active');
+        btnInternal.classList.remove('active');
+    }
+}
 
-    $('.select2-divisi-ext').select2({
-        placeholder: 'Pilih Divisi',
-        width: '100%',
-        language: { noResults: () => 'Divisi tidak ditemukan' }
-    });
-    // Select2 NIK (bisa ketik manual)
+// ===== SELECT2 =====
 $('.select2-nik').select2({
     placeholder: 'Pilih atau ketik NIK',
-    width: '100%',
-    tags: false // ini bikin bisa ngetik bebas
+    allowClear: true,
+    width: '100%'
 });
 
-// Select2 Nama (bisa ketik manual)
 $('.select2-nama').select2({
     placeholder: 'Pilih atau ketik Nama',
-    width: '100%',
-    tags: false
+    allowClear: true,
+    width: '100%'
 });
 
-    // Pertahankan tipe yang dipilih jika ada error validasi
-    @if(old('tipe') == 'eksternal')
-        setTipe('eksternal');
-    @endif
+$('.select2-jabatan').select2({
+    placeholder: 'Pilih Jabatan',
+    allowClear: true,
+    width: '100%'
+});
+
+$('.select2-divisi').select2({
+    placeholder: 'Pilih Divisi',
+    allowClear: true,
+    width: '100%'
+});
+
+@if(old('tipe') == 'eksternal')
+    setTipe('eksternal');
+@endif
 </script>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 @if($kegiatan->status != 'active')
@@ -673,3 +715,4 @@ document.addEventListener('DOMContentLoaded', function () {
 
 </body>
 </html>
+

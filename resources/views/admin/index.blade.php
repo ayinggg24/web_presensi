@@ -60,7 +60,16 @@
             padding: 20px 16px 16px; border-bottom: 1px solid rgba(255,255,255,0.12);
             gap: 10px; min-height: 72px;
         }
-        .sidebar-logo img { width: 38px; height: 38px; border-radius: 8px; background: white; padding: 3px; flex-shrink: 0; }
+       .sidebar-logo img {
+    height: 38px;
+    width: auto;
+    border-radius: 8px;
+    background: white;
+    padding: 3px;
+    flex-shrink: 0;
+    object-fit: contain;
+    display: block;
+}
         .sidebar-logo span { color: white; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; opacity: 1; transition: opacity 0.2s; }
         #sidebar.collapsed .sidebar-logo span { opacity: 0; width: 0; }
 
@@ -210,23 +219,28 @@
     <div class="sidebar-nav">
         <div class="nav-section-label">Menu Utama</div>
 
-        @if(auth()->user()->hasPermission('dashboard'))
+        @if(
+    cekAkses(2, 'akses')
+    || auth()->user()->role === 'superadmin'
+)
         <a href="/" class="sidebar-link active">
             <i class="bi bi-calendar-check"></i><span>Presensi</span>
         </a>
         @endif
-
-        @if(auth()->user()->hasPermission('master_user') || auth()->user()->hasPermission('master_role'))
+@if(
+    cekAkses(4, 'akses')
+    || auth()->user()->role === 'superadmin'
+)
         <div class="nav-section-label">Master Data</div>
         <a href="#" class="sidebar-link" id="menuMaster" onclick="toggleMaster(event)">
             <i class="bi bi-database"></i>
             <span>Master Data <i class="bi bi-chevron-down ms-auto" id="iconMaster" style="font-size:12px;"></i></span>
         </a>
         <div class="sidebar-submenu" id="submenuMaster">
-            @if(auth()->user()->hasPermission('master_user'))
+            @if(cekAkses(4, 'akses'))
             <a href="/master/user" class="sidebar-link"><i class="bi bi-people"></i><span>User</span></a>
             @endif
-            @if(auth()->user()->hasPermission('master_role'))
+            @if(auth()->user()->role === 'superadmin')
             <a href="/master/role" class="sidebar-link"><i class="bi bi-shield-lock"></i><span>Role</span></a>
             @endif
         </div>
@@ -255,50 +269,49 @@
     </div>
 
     <!-- FORM GENERATE -->
-    <div class="card">
-        <div class="card-body">
-            <h6 class="section-title mb-3"><i class="bi bi-plus-circle me-2"></i>Buat Link Presensi</h6>
-            <form method="POST" action="/generate" id="generateForm">
-                @csrf
-                <div class="row mb-3">
-                   <div class="col-md-3">
-    <input class="form-control @error('no_reg') is-invalid @enderror"
-           name="no_reg"
-           value="{{ old('no_reg') }}"
-           placeholder="No Reg"
-           required>
-
-    @error('no_reg')
-        <small class="text-danger">{{ $message }}</small>
-    @enderror
-</div>
-                    <div class="col-md-3">
-
-                        <input class="form-control" name="agenda" value="{{ old('agenda') }}" placeholder="Agenda" required>
-                    </div>
-                    <div class="col-md-3">
-                        <input class="form-control" id="tanggal_display" placeholder="Pilih tanggal" autocomplete="off" style="cursor:pointer;" required>
-                        <input type="hidden" id="tanggal" name="tanggal" value="{{ old('tanggal') }}">
-                    </div>
-                    <div class="col-md-3">
-                        <input class="form-control" id="jam_display" placeholder="Pilih jam" autocomplete="off" style="cursor:pointer;" required>
-                        <input type="hidden" id="jam" name="jam" value="{{ old('jam') }}">
-                    </div>
+<div class="card">
+    <div class="card-body">
+        <h6 class="section-title mb-3"><i class="bi bi-plus-circle me-2"></i>Buat Link Presensi</h6>
+        <form method="POST" action="/generate" id="generateForm">
+            @csrf
+            <fieldset {{ !cekAkses(2, 'tambah') ? 'disabled' : '' }} style="{{ !cekAkses(2, 'tambah') ? 'opacity:.5;' : '' }}">
+            <div class="row mb-3">
+               <div class="col-md-3">
+                    <input class="form-control @error('no_reg') is-invalid @enderror"
+                           name="no_reg"
+                           value="{{ old('no_reg') }}"
+                           placeholder="No Reg"
+                           required>
+                    @error('no_reg')
+                        <small class="text-danger">{{ $message }}</small>
+                    @enderror
                 </div>
-                <div class="row">
-                    <div class="col-md-9">
-                        <input class="form-control" type="url" name="link" value="{{ old('link') }}" placeholder="Link Zoom / Rapat" required>
-                    </div>
-                    <div class="col-md-3">
-                        <button id="btnSubmit" class="btn btn-primary w-100 fw-bold" disabled>
-                            <i class="bi bi-link-45deg me-1"></i> Generate
-                        </button>
-                    </div>
+                <div class="col-md-3">
+                    <input class="form-control" name="agenda" value="{{ old('agenda') }}" placeholder="Agenda" required>
                 </div>
-            </form>
-        </div>
+                <div class="col-md-3">
+                    <input class="form-control" id="tanggal_display" placeholder="Pilih tanggal" autocomplete="off" style="cursor:pointer;" required>
+                    <input type="hidden" id="tanggal" name="tanggal" value="{{ old('tanggal') }}">
+                </div>
+                <div class="col-md-3">
+                    <input class="form-control" id="jam_display" placeholder="Pilih jam" autocomplete="off" style="cursor:pointer;" required>
+                    <input type="hidden" id="jam" name="jam" value="{{ old('jam') }}">
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-9">
+                    <input class="form-control" type="url" name="link" value="{{ old('link') }}" placeholder="Link Zoom / Rapat" required>
+                </div>
+                <div class="col-md-3">
+                    <button id="btnSubmit" class="btn btn-primary w-100 fw-bold" disabled>
+                        <i class="bi bi-link-45deg me-1"></i> Generate
+                    </button>
+                </div>
+            </div>
+            </fieldset>
+        </form>
     </div>
-
+</div>
  {{-- Modal selalu ada di DOM, isi value langsung dari session --}}
 <div class="modal fade" id="modalLink" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
@@ -370,10 +383,16 @@ document.addEventListener('DOMContentLoaded', function () {
         <i class="bi bi-calendar-check me-2"></i>Daftar Kegiatan
     </h6>
 
-    <a href="/export-excel?{{ http_build_query(request()->all()) }}"
-       class="btn btn-success btn-sm fw-bold">
-        <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
-    </a>
+ @if(cekAkses(2, 'export'))
+<a href="/export-excel?{{ http_build_query(request()->all()) }}"
+   class="btn btn-success btn-sm fw-bold">
+    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+</a>
+@else
+<button class="btn btn-success btn-sm fw-bold" disabled>
+    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+</button>
+@endif
 </div>
 
             <table class="table table-bordered table-hover">
@@ -443,7 +462,7 @@ document.addEventListener('DOMContentLoaded', function () {
                        <td style="white-space: nowrap; min-width: 290px;">
 
 {{-- VIEW --}}
-@if(cekAkses('view'))
+@if(cekAkses(2, 'view'))
     @if($k->status == 'active' || $k->deleted_at)
         <span data-bs-toggle="tooltip"
               title="{{ $k->deleted_at ? 'Data sudah dihapus' : 'Presensi masih aktif, stop terlebih dahulu' }}">
@@ -468,7 +487,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @endif
 
 {{-- STOP --}}
-@if(cekAkses('stop'))
+@if(cekAkses(2, 'stop'))
     @if($k->status == 'active' && !$k->deleted_at)
         <button class="btn btn-warning btn-sm mb-1"
                 onclick="konfirmasiStop({{ $k->id }})">
@@ -494,7 +513,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @endif
 
 {{-- REOPEN --}}
-@if(cekAkses('reopen'))
+@if(cekAkses(2, 'reopen'))
     @if(strtolower($k->status) == 'nonactive' && !$k->deleted_at)
         <button class="btn btn-success btn-sm mb-1"
                 onclick="konfirmasiOpen({{ $k->id }})">
@@ -520,7 +539,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @endif
 
 {{-- DELETE --}}
-@if(cekAkses('delete'))
+@if(cekAkses(2, 'hapus'))
     @if(!$k->deleted_at)
         <button class="btn btn-danger btn-sm mb-1"
                 onclick="konfirmasiHapus({{ $k->id }})">
@@ -785,7 +804,10 @@ function konfirmasiStop(id) {
         confirmButtonText: 'Ya, Stop!',
         cancelButtonText: 'Batal',
     }).then(function(result) {
-        if (result.isConfirmed) document.getElementById('form-stop-' + id).submit();
+        if (result.isConfirmed) {
+            saveScrollPosition();
+            document.getElementById('form-stop-' + id).submit();
+        }
     });
 }
 
@@ -801,6 +823,7 @@ function konfirmasiOpen(id) {
         cancelButtonText: 'Batal',
     }).then((result) => {
         if (result.isConfirmed) {
+            saveScrollPosition();
             document.getElementById('form-open-' + id).submit();
         }
     });
@@ -823,6 +846,28 @@ function toggleMaster(event) {
         icon.classList.add('bi-chevron-down');
     }
 }
+</script>
+<script>
+// ===================== SIMPAN POSISI SCROLL =====================
+
+// simpan posisi scroll sebelum submit form
+function saveScrollPosition() {
+    localStorage.setItem('scrollPosition', window.scrollY);
+}
+
+// restore posisi setelah reload
+window.addEventListener('load', function () {
+    const scrollPosition = localStorage.getItem('scrollPosition');
+
+    if (scrollPosition !== null) {
+        window.scrollTo({
+            top: parseInt(scrollPosition),
+            behavior: 'instant'
+        });
+
+        localStorage.removeItem('scrollPosition');
+    }
+});
 </script>
 
 </body>

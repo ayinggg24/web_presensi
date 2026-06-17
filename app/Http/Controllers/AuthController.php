@@ -20,29 +20,29 @@ class AuthController extends Controller
 
     // Proses login
     public function login(Request $request)
-    {
-        $request->validate([
-            'email'    => 'required',
-            'password' => 'required',
-        ], [
-            'email.required'    => 'Username wajib diisi.',
-            'password.required' => 'Password wajib diisi.',
-        ]);
+{
+    $request->validate([
+        'email'    => 'required',
+        'password' => 'required',
+    ], [
+        'email.required'    => 'Username/Email wajib diisi.',
+        'password.required' => 'Password wajib diisi.',
+    ]);
 
-        $credentials = [
-            'email'    => $request->email,
-            'password' => $request->password,
-        ];
+    $login    = $request->email; // field input tetap 'email'
+    $password = $request->password;
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            return redirect()->intended('/');
-        }
+    $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
-        return back()
-            ->withErrors(['email' => 'Username atau password salah.'])
-            ->onlyInput('email');
+    if (Auth::attempt([$field => $login, 'password' => $password], $request->boolean('remember'))) {
+        $request->session()->regenerate();
+        return redirect()->intended('/');
     }
+
+    return back()
+        ->withErrors(['email' => 'Username/Email atau password salah.'])
+        ->onlyInput('email');
+}
 
     // Logout
     public function logout(Request $request)

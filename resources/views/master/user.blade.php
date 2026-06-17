@@ -4,11 +4,48 @@
 
 @section('content')
 
+@push('styles')
+<style>
+    .select2-container--default .select2-selection--single {
+        height: 45px !important;
+        border: 1.5px solid #c8e6c9 !important;
+        border-radius: 10px !important;
+        padding: 6px 14px !important;
+        display: flex !important;
+        align-items: center !important;
+    }
+
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: normal !important;
+        padding: 0 !important;
+        color: #333 !important;
+    }
+
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 43px !important;
+        right: 10px !important;
+    }
+
+    .select2-container--default.select2-container--focus .select2-selection--single,
+    .select2-container--default.select2-container--open .select2-selection--single {
+        border-color: #43a047 !important;
+        box-shadow: 0 0 0 3px rgba(67,160,71,0.15) !important;
+    }
+
+    .select2-container {
+        width: 100% !important;
+    }
+
+.select2-dropdown {
+    z-index: 9999 !important;
+}
+</style>
+@endpush
 <div class="header-section d-flex justify-content-between align-items-center">
     <h2 class="mb-0 fw-bold">
         <i class="bi bi-people me-2"></i>Master User
     </h2>
-@if(auth()->user()->hasPermission('tambah_user'))
+@if(cekAkses(4, 'tambah'))
 <button class="btn btn-light fw-bold" data-bs-toggle="modal" data-bs-target="#modalTambah">
     + Tambah User
 </button>
@@ -79,7 +116,7 @@
                     <td>
                         <span class="badge bg-primary">{{ $user->role }}</span>
                     <td class="d-flex gap-2">
-    @if(auth()->user()->hasPermission('edit_user'))
+    @if(cekAkses(4, 'edit'))
     <button class="btn btn-warning btn-sm"
         data-bs-toggle="modal"
         data-bs-target="#modalEdit{{ $user->id }}">
@@ -91,7 +128,7 @@
     </button>
     @endif
 
-    @if(auth()->user()->hasPermission('hapus_user'))
+   @if(cekAkses(4, 'hapus'))
     <form action="/master/user/{{ $user->id }}" method="POST">
         @csrf
         @method('DELETE')
@@ -131,6 +168,13 @@
                                                value="{{ $user->email }}"
                                                placeholder="Email" required>
                                     </div>
+
+                                    <div class="mb-3">
+    <label class="form-label fw-semibold">Username</label>
+    <input class="form-control" type="text" name="username"
+           value="{{ $user->username }}"
+           placeholder="Username untuk login">
+</div>
                                     <div class="mb-3">
                                         <label class="form-label fw-semibold">Password Lama</label>
                                         <input class="form-control" type="password" name="password_lama"
@@ -143,15 +187,15 @@
                                     </div>
                                     <div class="mb-3">
                                         <label class="form-label fw-semibold">Role</label>
-                                        <select class="form-control" name="role" required>
-                                            <option value="" disabled>-- Pilih Role --</option>
-                                            @foreach($roles as $role)
-                                                <option value="{{ $role->nama_role }}"
-                                                    {{ $user->role == $role->nama_role ? 'selected' : '' }}>
-                                                    {{ ucfirst($role->nama_role) }}
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                       <select class="form-control select-role-edit" name="role" required>
+    <option value="" disabled> Pilih Role </option>
+    @foreach($roles as $role)
+        <option value="{{ $role->nama_role }}"
+            {{ $user->role == $role->nama_role ? 'selected' : '' }}>
+            {{ ucfirst($role->nama_role) }}
+        </option>
+    @endforeach
+</select>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -212,16 +256,48 @@
             <form action="/master/user" method="POST">
                 @csrf
                 <div class="modal-body">
+
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Nama</label>
-                        <input class="form-control" name="nama"
-                               placeholder="Nama lengkap" required>
+                        <label class="form-label fw-semibold">Pilih Karyawan</label>
+                        <select class="form-control" name="karyawan_id" id="selectKaryawan" required>
+                            <option value="" disabled selected>Pilih Karyawan</option>
+                            @foreach($karyawans as $k)
+                                <option value="{{ $k->id }}"
+                                    data-nama="{{ $k->nama }}"
+                                    data-email="{{ $k->email }}">
+                                    {{ $k->nik }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
+
+                    <div class="mb-3">
+    <label class="form-label fw-semibold">Nama</label>
+
+    <select class="form-control" name="nama" id="inputNama" required>
+        <option value="">-- Cari Nama --</option>
+
+        @foreach($karyawans as $k)
+           <option value="{{ $k->nama }}"
+    data-id="{{ $k->id }}"
+    data-email="{{ $k->email }}">
+    {{ $k->nama }}
+</option>
+        @endforeach
+    </select>
+</div>
+
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Email</label>
-                        <input class="form-control" type="email" name="email"
-                               placeholder="Email" required>
+                        <input class="form-control bg-light" type="email" name="email" id="inputEmail"
+                               placeholder="Email" readonly required>
                     </div>
+                    <div class="mb-3">
+<label class="form-label fw-semibold">Username</label>
+<input class="form-control" type="text" name="username"
+       placeholder="Username untuk login (opsional)" (opsional)>
+</div>
+
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Password</label>
                         <input class="form-control" type="password" name="password"
@@ -229,13 +305,14 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Role</label>
-                        <select class="form-control" name="role" required>
-                            <option value="" disabled selected>-- Pilih Role --</option>
+                        <select class="form-control" name="role" id="selectRoleTambah" required>
+                            <option value="" disabled selected> Pilih Role </option>
                             @foreach($roles as $role)
                                 <option value="{{ $role->nama_role }}">{{ ucfirst($role->nama_role) }}</option>
                             @endforeach
                         </select>
                     </div>
+
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
@@ -247,7 +324,8 @@
 </div>
 <!-- ================= END MODAL TAMBAH ================= -->
 
-{{-- ================= SCRIPT ================= --}}
+
+
 {{-- ================= SCRIPT ================= --}}
 <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -279,6 +357,106 @@
     document.getElementById('btnHapusKonfirm').addEventListener('click', function () {
         if (formHapus) formHapus.submit();
     });
+    </script>
+ @endsection
+
+ @push('scripts')
+<script>
+
+$('#selectKaryawan').select2({
+    dropdownParent: $('#modalTambah'),
+    placeholder: 'Cari ID Karyawan',
+    allowClear: true,
+    width: '100%',
+});
+
+$('#inputNama').select2({
+    dropdownParent: $('#modalTambah'),
+    placeholder: 'Cari Nama',
+    allowClear: true,
+    width: '100%',
+});
+
+
+// ================= PILIH DARI KARYAWAN =================
+$('#selectKaryawan').on('change', function () {
+
+    const selected = $(this).find(':selected');
+
+    const nama  = selected.data('nama');
+    const email = selected.data('email');
+
+    // isi nama
+    $('#inputNama').val(nama).trigger('change.select2');
+
+    // isi email
+    $('#inputEmail').val(email || '');
+
+});
+
+
+// ================= PILIH DARI NAMA =================
+$('#inputNama').on('change', function () {
+
+    const selected = $(this).find(':selected');
+
+    const id    = selected.data('id');
+    const email = selected.data('email');
+
+    // set karyawan
+    $('#selectKaryawan').val(id).trigger('change.select2');
+
+    // isi email
+    $('#inputEmail').val(email || '');
+
+});
+
+
+// ================= RESET MODAL =================
+$('#modalTambah').on('hidden.bs.modal', function () {
+
+    $('#selectKaryawan').val(null).trigger('change.select2');
+
+    $('#inputNama').val(null).trigger('change.select2');
+
+    $('#inputEmail').val('');
+
+});
+
+$('#selectRoleTambah').select2({
+    dropdownParent: $('#modalTambah'),
+    placeholder: 'Pilih Role',
+    allowClear: true,
+    width: '100%',
+    minimumResultsForSearch: 0,
+});
+
+
+$(document).on('show.bs.modal', '[id^="modalEdit"]', function () {
+    const $modal = $(this);
+    const $select = $modal.find('.select-role-edit');
+    const currentVal = $select.val(); // simpan nilai terpilih
+
+    if ($select.hasClass('select2-hidden-accessible')) {
+        $select.select2('destroy');
+    }
+
+    $select.select2({
+        dropdownParent: $modal,
+        placeholder: 'Pilih Role',
+        allowClear: true,
+        width: '100%',
+        minimumResultsForSearch: 0,
+    });
+
+    // Kembalikan nilai yang sudah selected
+    $select.val(currentVal).trigger('change.select2');
+});
+
+$('#modalTambah').on('hidden.bs.modal', function () {
+    $('#selectRoleTambah').val(null).trigger('change.select2');
+});
+
 </script>
 
-@endsection
+@endpush

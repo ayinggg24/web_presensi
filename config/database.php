@@ -63,7 +63,7 @@ return [
             ]) : [],
         ],
 
-        // ✅ Koneksi ke db_induk (posisi sudah benar, di dalam connections)
+        
         'db_induk' => [
             'driver'    => 'mysql',
             'host'      => env('DB_INDUK_HOST', '127.0.0.1'),
